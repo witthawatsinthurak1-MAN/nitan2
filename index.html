@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tale Weaver - AI เล่านิทาน</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+body { font-family: 'Sarabun', sans-serif; }
+</style>
+</head>
+
+<body class="bg-gray-900 min-h-screen flex items-center justify-center p-4">
+
+<div class="bg-white w-full max-w-3xl rounded-2xl shadow-xl p-6">
+
+<h1 class="text-3xl font-bold text-purple-700 text-center mb-6">
+✨ Tale Weaver – โปรแกรมช่วยเล่านิทาน
+</h1>
+
+<!-- INPUT -->
+<div class="space-y-4 bg-purple-100 p-4 rounded-lg">
+    <input id="topic" type="text"
+        placeholder="พิมพ์หัวข้อ เช่น เจ้าหญิงกับมังกร"
+        class="w-full p-3 rounded border focus:ring-2 focus:ring-purple-500">
+
+    <select id="genre" class="w-full p-3 rounded border">
+        <option value="นิทานเด็ก">นิทานเด็ก</option>
+        <option value="นิทานสอนใจ">นิทานสอนใจ</option>
+        <option value="นิทานแฟนตาซี">นิทานแฟนตาซี</option>
+    </select>
+
+    <button onclick="generateStory()"
+        class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 rounded">
+        🚀 สร้างนิทาน
+    </button>
+</div>
+
+<!-- OUTPUT -->
+<textarea id="output" rows="8"
+    class="w-full mt-6 p-4 border rounded bg-gray-100"
+    placeholder="นิทานจะปรากฏที่นี่"></textarea>
+
+<div id="status" class="text-center mt-4 font-medium text-gray-600"></div>
+
+</div>
+
+<script>
+/* ================= CONFIG ================= */
+const API_KEY = "AIzaSyClbNqwih1LdsnX6ObFaODZ_U8xwiV30WE";
+
+const TEXT_API =
+"https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=" + API_KEY;
+
+/* ================= ELEMENTS ================= */
+const topicInput = document.getElementById("topic");
+const genreSelect = document.getElementById("genre");
+const output = document.getElementById("output");
+const statusDiv = document.getElementById("status");
+
+/* ================= FUNCTIONS ================= */
+
+function show(msg, type="info") {
+    statusDiv.textContent = msg;
+    statusDiv.className =
+        "text-center mt-4 font-medium " +
+        (type==="error" ? "text-red-600" :
+         type==="success" ? "text-green-600" :
+         "text-gray-600");
+}
+
+async function generateStory() {
+    const topic = topicInput.value.trim();
+    const genre = genreSelect.value;
+
+    if (!topic) {
+        show("❗ กรุณาใส่หัวข้อ", "error");
+        return;
+    }
+
+    show("⏳ กำลังสร้างนิทาน...");
+
+    const prompt = `
+เขียน${genre} ภาษาไทยสวยงาม
+ความยาว 100-150 คำ
+เหมาะสำหรับเด็ก
+เกี่ยวกับ: ${topic}
+    `.trim();
+
+    try {
+        const controller = new AbortController();
+        setTimeout(() => controller.abort(), 20000);
+
+        const res = await fetch(TEXT_API, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                contents: [
+                    { parts: [{ text: prompt }] }
+                ]
+            }),
+            signal: controller.signal
+        });
+
+        if (!res.ok) {
+            const err = await res.text();
+            throw new Error(err);
+        }
+
+        const data = await res.json();
+        const story =
+            data?.candidates?.[0]?.content?.parts?.[0]?.text;
+
+        if (!story) throw new Error("ไม่พบเนื้อเรื่อง");
+
+        output.value = story;
+        show("✅ สร้างนิทานสำเร็จ", "success");
+
+    } catch (err) {
+        console.error(err);
+        if (err.name === "AbortError") {
+            show("⏱️ ใช้เวลานานเกินไป ลองใหม่", "error");
+        } else {
+            show("❌ เกิดข้อผิดพลาด", "error");
+        }
+    }
+}
+</script>
+
+</body>
+</html>
